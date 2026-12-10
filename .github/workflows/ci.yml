@@ -1,0 +1,70 @@
+# Checks that need no AWS access: app tests, Terraform format and validity,
+# a security scan of the Terraform code, and an image build.
+# Runs on pull requests, and as the first step of every deploy.
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  TERRAFORM_VERSION: "1.17.3"
+
+jobs:
+  app:
+    name: App lint and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            app/requirements.txt
+            requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest
+
+  terraform:
+    name: Terraform format, validate and security scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive -diff infra
+
+      - name: Validate
+        run: |
+          for dir in infra/bootstrap infra/stack; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Security scan (Checkov)
+        run: |
+          pip install checkov==3.4.14
+          checkov --directory infra --framework terraform --compact --quiet
+
+  image:
+    name: Build image (ARM64)
+    # Pull requests only: the deploy workflow builds and pushes the real image.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --tag app:ci .

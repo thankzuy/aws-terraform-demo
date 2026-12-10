@@ -1,0 +1,71 @@
+# Every push to main: checks → build and push the image → staging →
+# (approval) → production. Runs only once the AWS setup is done and the
+# repository variable AWS_ENABLED is true, because environments cost money.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# One deploy at a time; never cancel one halfway.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    name: Build and push image
+    needs: checks
+    if: vars.AWS_ENABLED == 'true'
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: tag
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Build and push to ECR
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+          image="$registry/tfdemo:$TAG"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          # Tags can't be overwritten, so a re-run reuses the image it pushed before.
+          if docker manifest inspect "$image" >/dev/null 2>&1; then
+            echo "$image already exists."
+            exit 0
+          fi
+          docker build --build-arg APP_VERSION="$TAG" --tag "$image" .
+          docker push "$image"
+
+  staging:
+    name: Staging
+    needs: image
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: staging
+      image_tag: ${{ needs.image.outputs.tag }}
+
+  production:
+    name: Production
+    needs: [image, staging]
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: production
+      image_tag: ${{ needs.image.outputs.tag }}

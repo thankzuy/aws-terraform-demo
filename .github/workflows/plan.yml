@@ -1,0 +1,94 @@
+# Previews what a pull request would change in each environment, and posts the
+# plan as a comment. Uses the read-only plan role: a pull request can't change
+# anything in AWS.
+name: Plan
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/plan.yml"
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Plan ${{ matrix.environment }}
+    # Needs the AWS setup (see README). Forks and Dependabot get no AWS access.
+    if: >-
+      vars.AWS_ENABLED == 'true'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [staging, production]
+    defaults:
+      run:
+        working-directory: infra/stack
+    env:
+      TF_IN_AUTOMATION: "true"
+      ENVIRONMENT: ${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Init
+        env:
+          STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: >-
+          terraform init -input=false
+          -backend-config="bucket=$STATE_BUCKET"
+          -backend-config="key=$ENVIRONMENT/terraform.tfstate"
+          -backend-config="region=$AWS_REGION"
+
+      - name: Plan
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+        run: |
+          # The image currently on main, so the plan shows only infrastructure
+          # changes. -lock=false: the read-only role can't take the state lock.
+          set -o pipefail
+          terraform plan -input=false -lock=false -no-color \
+            -var-file="../envs/$ENVIRONMENT.tfvars" \
+            -var "region=$AWS_REGION" \
+            -var "image_tag=sha-${BASE_SHA::7}" \
+            -var "alert_email=$ALERT_EMAIL" | tee plan.txt
+
+      - name: Comment on the pull request
+        if: always() && steps.plan.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          OUTCOME: ${{ steps.plan.outcome }}
+        run: |
+          {
+            echo "### Terraform plan for $ENVIRONMENT: $OUTCOME"
+            echo
+            echo "<details><summary>Show the plan</summary>"
+            echo
+            echo '```'
+            tail -c 60000 plan.txt 2>/dev/null || echo "(no plan output)"
+            echo '```'
+            echo "</details>"
+          } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment "$PR_NUMBER" --body-file comment.md

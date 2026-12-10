@@ -1,0 +1,13 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Terraform: providers, local state and saved plans never go into git
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
