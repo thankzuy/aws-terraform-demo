@@ -1,17 +1,8 @@
-# Email alerts when something looks wrong. AWS sends a confirmation email
-# first; click its link to start receiving alerts.
+# Alarms for when something looks wrong. They send to the alerts topic from
+# the bootstrap, which emails you. Each alarm's name says which environment.
 
-resource "aws_sns_topic" "alerts" {
-  #checkov:skip=CKV_AWS_26:CloudWatch alarms can't publish to a topic encrypted with the AWS-managed key, and a customer-managed key costs extra.
-  name = "${local.name}-alerts"
-}
-
-resource "aws_sns_topic_subscription" "email" {
-  count = var.alert_email == "" ? 0 : 1
-
-  topic_arn = aws_sns_topic.alerts.arn
-  protocol  = "email"
-  endpoint  = var.alert_email
+data "aws_sns_topic" "alerts" {
+  name = "${var.project}-alerts"
 }
 
 resource "aws_cloudwatch_metric_alarm" "server_errors" {
@@ -25,8 +16,8 @@ resource "aws_cloudwatch_metric_alarm" "server_errors" {
   threshold           = 5
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  alarm_actions       = [aws_sns_topic.alerts.arn]
-  ok_actions          = [aws_sns_topic.alerts.arn]
+  alarm_actions       = [data.aws_sns_topic.alerts.arn]
+  ok_actions          = [data.aws_sns_topic.alerts.arn]
 
   dimensions = {
     LoadBalancer = module.service.alb_arn_suffix
@@ -44,8 +35,8 @@ resource "aws_cloudwatch_metric_alarm" "unhealthy_tasks" {
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  alarm_actions       = [aws_sns_topic.alerts.arn]
-  ok_actions          = [aws_sns_topic.alerts.arn]
+  alarm_actions       = [data.aws_sns_topic.alerts.arn]
+  ok_actions          = [data.aws_sns_topic.alerts.arn]
 
   dimensions = {
     LoadBalancer = module.service.alb_arn_suffix
@@ -63,8 +54,8 @@ resource "aws_cloudwatch_metric_alarm" "database_cpu" {
   evaluation_periods  = 2
   threshold           = 80
   comparison_operator = "GreaterThanThreshold"
-  alarm_actions       = [aws_sns_topic.alerts.arn]
-  ok_actions          = [aws_sns_topic.alerts.arn]
+  alarm_actions       = [data.aws_sns_topic.alerts.arn]
+  ok_actions          = [data.aws_sns_topic.alerts.arn]
 
   dimensions = {
     DBInstanceIdentifier = module.database.identifier
@@ -81,8 +72,8 @@ resource "aws_cloudwatch_metric_alarm" "database_storage" {
   evaluation_periods  = 1
   threshold           = 2 * 1024 * 1024 * 1024
   comparison_operator = "LessThanThreshold"
-  alarm_actions       = [aws_sns_topic.alerts.arn]
-  ok_actions          = [aws_sns_topic.alerts.arn]
+  alarm_actions       = [data.aws_sns_topic.alerts.arn]
+  ok_actions          = [data.aws_sns_topic.alerts.arn]
 
   dimensions = {
     DBInstanceIdentifier = module.database.identifier

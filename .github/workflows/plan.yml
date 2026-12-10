@@ -61,7 +61,6 @@ jobs:
         id: plan
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
         run: |
           # The image currently on main, so the plan shows only infrastructure
           # changes. -lock=false: the read-only role can't take the state lock.
@@ -69,8 +68,7 @@ jobs:
           terraform plan -input=false -lock=false -no-color \
             -var-file="../envs/$ENVIRONMENT.tfvars" \
             -var "region=$AWS_REGION" \
-            -var "image_tag=sha-${BASE_SHA::7}" \
-            -var "alert_email=$ALERT_EMAIL" | tee plan.txt
+            -var "image_tag=sha-${BASE_SHA::7}" | tee plan.txt
 
       - name: Comment on the pull request
         if: always() && steps.plan.outcome != 'skipped'

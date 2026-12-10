@@ -25,8 +25,14 @@ variable "github_repository" {
 }
 
 variable "alert_email" {
-  description = "Where budget alerts are sent."
+  description = "Where budget alerts and the environments' alarms are sent."
   type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.alert_email))
+    error_message = "Give an email address."
+  }
 }
 
 variable "monthly_budget_usd" {

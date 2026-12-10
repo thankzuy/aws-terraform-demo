@@ -11,8 +11,8 @@
 #
 # It creates an S3 bucket for Terraform's state, then applies main.tf next to
 # this script: the GitHub login (OIDC), the plan and deploy roles, the image
-# registry and a budget alarm. Terraform shows its plan and asks before
-# creating anything. Safe to run again.
+# registry, an alerts topic and a budget alarm. Terraform shows its plan and
+# asks before creating anything. Safe to run again.
 set -euo pipefail
 
 usage="Usage: bash infra/bootstrap/bootstrap.sh <owner/repo> <alert-email> [monthly-budget-usd]"
@@ -71,7 +71,7 @@ aws s3api put-bucket-encryption --bucket "$BUCKET" --server-side-encryption-conf
   '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
 echo "Versioned, encrypted and private."
 
-step "GitHub login, roles, image registry and budget alarm"
+step "GitHub login, roles, image registry, alerts and budget alarm"
 cd "$HERE"
 terraform init -input=false -reconfigure \
   -backend-config="bucket=$BUCKET" -backend-config="region=$AWS_REGION"
@@ -101,7 +101,7 @@ printf '  %-20s %s\n' \
   AWS_REGION "$AWS_REGION" \
   TF_STATE_BUCKET "$BUCKET" \
   AWS_PLAN_ROLE_ARN "$(terraform output -raw plan_role_arn)" \
-  AWS_DEPLOY_ROLE_ARN "$(terraform output -raw deploy_role_arn)" \
-  ALERT_EMAIL "$EMAIL"
+  AWS_DEPLOY_ROLE_ARN "$(terraform output -raw deploy_role_arn)"
 echo
+echo "AWS has emailed $EMAIL: click the link in it to receive alarm emails."
 echo "Then set AWS_ENABLED=true when you're ready to create the environments."

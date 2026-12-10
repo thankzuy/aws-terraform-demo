@@ -20,16 +20,10 @@ resource "aws_secretsmanager_secret" "db_password" {
   recovery_window_in_days = var.deletion_protection ? 30 : 0
 }
 
-resource "aws_secretsmanager_secret_version" "db_password" {
-  secret_id                = aws_secretsmanager_secret.db_password.id
-  secret_string_wo         = ephemeral.random_password.db.result
-  secret_string_wo_version = var.password_version
-}
-
 # Refuse unencrypted connections.
 resource "aws_db_parameter_group" "this" {
   name   = var.name
-  family = "postgres${var.engine_version}"
+  family = "postgres${split(".", var.engine_version)[0]}"
 
   parameter {
     name  = "rds.force_ssl"
@@ -93,4 +87,14 @@ resource "aws_db_instance" "this" {
   deletion_protection       = var.deletion_protection
   skip_final_snapshot       = !var.deletion_protection
   final_snapshot_identifier = var.deletion_protection ? "${var.name}-final" : null
+}
+
+# Stored once the database exists. If creating the database fails, the retry
+# generates a new password for both, so the two always match.
+resource "aws_secretsmanager_secret_version" "db_password" {
+  secret_id                = aws_secretsmanager_secret.db_password.id
+  secret_string_wo         = ephemeral.random_password.db.result
+  secret_string_wo_version = var.password_version
+
+  depends_on = [aws_db_instance.this]
 }

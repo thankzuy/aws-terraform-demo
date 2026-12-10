@@ -85,20 +85,21 @@ bash infra/bootstrap/bootstrap.sh YOUR-USER/aws-terraform-demo you@example.com
 ```
 
 It installs Terraform, creates the state bucket, shows a plan and asks for
-`yes`. Then it creates the GitHub login, two roles, the image registry and a
-$20 monthly budget alarm, and prints the values for the next step.
+`yes`. Then it creates the GitHub login, two roles, the image registry, an
+alerts topic and a $20 monthly budget alarm, and prints the values for the
+next step. Click the link in the "AWS Notification - Subscription
+Confirmation" email to get alarm emails.
 
 **2. Configure GitHub** (repository → Settings):
 - **Secrets and variables → Actions → Variables:** add `AWS_REGION`,
-  `TF_STATE_BUCKET`, `AWS_PLAN_ROLE_ARN`, `AWS_DEPLOY_ROLE_ARN` and
-  `ALERT_EMAIL` with the printed values.
+  `TF_STATE_BUCKET`, `AWS_PLAN_ROLE_ARN` and `AWS_DEPLOY_ROLE_ARN` with the
+  printed values.
 - **Environments:** create `staging` and `production`. On `production`, add
   yourself as a required reviewer.
 
 **3. Deploy.** Add the variable `AWS_ENABLED` = `true`, then run **Actions →
 Deploy → Run workflow**. The first deploy takes about 15 minutes, most of it
-creating the database. Click the link in the "AWS Notifications" email to get
-alarm emails. The run summary links to the live app.
+creating the database. The run summary links to the live app.
 
 **4. Destroy when you're done.** Run **Actions → Destroy → Run workflow**,
 choose the environment and type its name again. Set `AWS_ENABLED` to `false`
@@ -138,6 +139,9 @@ the load balancer.
 - **No AWS keys in GitHub.** GitHub Actions gets short-lived credentials through
   OIDC. Pull requests can only use a read-only role. The deploy role accepts
   only the main branch and the two environments.
+- **Your email address stays out of GitHub.** Alarms go to an SNS topic made
+  by the bootstrap, so the address isn't in the code, the repository settings
+  or the public Actions logs.
 - **The pipeline can't escalate its own access.** The deploy role can create IAM
   roles only if they carry a permissions boundary that allows pulling the image,
   writing logs and reading the app's secrets, nothing more.

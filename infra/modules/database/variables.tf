@@ -52,7 +52,7 @@ variable "deletion_protection" {
 }
 
 variable "password_version" {
-  description = "Increase by one to generate and set a new password."
+  description = "Increase by one to set a new password. App tasks pick it up when they are next replaced."
   type        = number
   default     = 1
 }

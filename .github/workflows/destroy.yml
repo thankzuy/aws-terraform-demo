@@ -56,11 +56,8 @@ jobs:
           -backend-config="region=$AWS_REGION"
 
       - name: Destroy
-        env:
-          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
         run: |
           terraform destroy -input=false -auto-approve \
             -var-file="../envs/$ENVIRONMENT.tfvars" \
             -var "region=$AWS_REGION" \
-            -var "image_tag=unused" \
-            -var "alert_email=$ALERT_EMAIL"
+            -var "image_tag=unused"

@@ -20,5 +20,6 @@ output "username" {
 
 output "password_secret_arn" {
   description = "Secrets Manager secret holding the database password."
-  value       = aws_secretsmanager_secret.db_password.arn
+  # From the stored version, so whatever uses it waits until the password is in.
+  value = aws_secretsmanager_secret_version.db_password.arn
 }

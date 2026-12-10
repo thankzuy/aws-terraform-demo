@@ -167,6 +167,7 @@ data "aws_iam_policy_document" "deploy_iam" {
       "iam:ListAttachedRolePolicies",
       "iam:ListInstanceProfilesForRole",
       "iam:ListRolePolicies",
+      "iam:ListRoleTags",
       "iam:TagRole",
       "iam:UntagRole",
       "iam:UpdateAssumeRolePolicy",
@@ -263,6 +264,22 @@ resource "aws_ecr_lifecycle_policy" "app" {
       action = { type = "expire" }
     }]
   })
+}
+
+# --- Alerts ------------------------------------------------------------------------
+# Both environments' CloudWatch alarms send to this topic, so the email address
+# is set only here and never passes through GitHub. AWS first sends a
+# confirmation email; click its link to start receiving alerts.
+
+resource "aws_sns_topic" "alerts" {
+  #checkov:skip=CKV_AWS_26:CloudWatch alarms can't publish to a topic encrypted with the AWS-managed key, and a customer-managed key costs extra.
+  name = "${var.project}-alerts"
+}
+
+resource "aws_sns_topic_subscription" "alerts_email" {
+  topic_arn = aws_sns_topic.alerts.arn
+  protocol  = "email"
+  endpoint  = var.alert_email
 }
 
 # --- Budget alarm -----------------------------------------------------------------

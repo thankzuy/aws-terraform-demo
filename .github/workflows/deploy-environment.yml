@@ -53,14 +53,11 @@ jobs:
 
       - name: Apply
         id: apply
-        env:
-          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
         run: |
           terraform apply -input=false -auto-approve \
             -var-file="../envs/$ENVIRONMENT.tfvars" \
             -var "region=$AWS_REGION" \
-            -var "image_tag=$IMAGE_TAG" \
-            -var "alert_email=$ALERT_EMAIL"
+            -var "image_tag=$IMAGE_TAG"
           echo "url=$(terraform output -raw url)" >> "$GITHUB_OUTPUT"
 
       # If ECS rolled back a bad release, the old version answers and this fails.

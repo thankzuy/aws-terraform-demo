@@ -160,15 +160,18 @@ resource "aws_acm_certificate" "this" {
   }
 }
 
+# The certificate covers one domain, so one DNS record proves it's yours.
+locals {
+  validation = local.https ? one(aws_acm_certificate.this[0].domain_validation_options) : null
+}
+
 resource "aws_route53_record" "validation" {
-  for_each = {
-    for option in flatten(aws_acm_certificate.this[*].domain_validation_options) : option.domain_name => option
-  }
+  count = local.https ? 1 : 0
 
   zone_id         = data.aws_route53_zone.this[0].zone_id
-  name            = each.value.resource_record_name
-  type            = each.value.resource_record_type
-  records         = [each.value.resource_record_value]
+  name            = local.validation.resource_record_name
+  type            = local.validation.resource_record_type
+  records         = [local.validation.resource_record_value]
   ttl             = 300
   allow_overwrite = true
 }
@@ -177,7 +180,7 @@ resource "aws_acm_certificate_validation" "this" {
   count = local.https ? 1 : 0
 
   certificate_arn         = aws_acm_certificate.this[0].arn
-  validation_record_fqdns = [for record in aws_route53_record.validation : record.fqdn]
+  validation_record_fqdns = aws_route53_record.validation[*].fqdn
 }
 
 resource "aws_lb_listener" "https" {
@@ -345,7 +348,8 @@ resource "aws_ecs_service" "app" {
     ignore_changes = [desired_count]
   }
 
-  depends_on = [aws_lb_listener.http]
+  # The target group must be attached to the load balancer first.
+  depends_on = [aws_lb_listener.http, aws_lb_listener.https]
 }
 
 # --- Auto scaling: add tasks when the average CPU goes above 60% ------------------

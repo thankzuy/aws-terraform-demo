@@ -23,12 +23,6 @@ variable "image_tag" {
   type        = string
 }
 
-variable "alert_email" {
-  description = "Where alarm emails go. Empty: no emails."
-  type        = string
-  default     = ""
-}
-
 variable "vpc_cidr" {
   type = string
 }
