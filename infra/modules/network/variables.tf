@@ -8,8 +8,12 @@ variable "cidr_block" {
   type        = string
 }
 
-variable "az_count" {
-  description = "How many availability zones to spread across."
-  type        = number
-  default     = 2
+variable "availability_zones" {
+  description = "Zones for the subnets, e.g. [\"us-east-1a\", \"us-east-1b\"]. RDS needs at least two."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.availability_zones) >= 2 && length(distinct(var.availability_zones)) == length(var.availability_zones)
+    error_message = "Give at least two different availability zones."
+  }
 }

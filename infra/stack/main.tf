@@ -7,13 +7,17 @@ locals {
   name       = "${var.project}-${var.environment}"
   account_id = data.aws_caller_identity.current.account_id
   image      = "${local.account_id}.dkr.ecr.${var.region}.amazonaws.com/${var.project}:${var.image_tag}"
+
+  # The region's zones a and b, unless availability_zones names others.
+  availability_zones = length(var.availability_zones) > 0 ? var.availability_zones : ["${var.region}a", "${var.region}b"]
 }
 
 module "network" {
   source = "../modules/network"
 
-  name       = local.name
-  cidr_block = var.vpc_cidr
+  name               = local.name
+  cidr_block         = var.vpc_cidr
+  availability_zones = local.availability_zones
 }
 
 module "database" {

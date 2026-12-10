@@ -6,12 +6,26 @@
 # IPs so they can pull images and send logs, but their security group accepts
 # traffic only from the load balancer.
 
-data "aws_availability_zones" "available" {
-  state = "available"
+# The zones are named explicitly, so the subnets never move. A lookup of "the
+# first two available zones" could return different zones while one of them
+# has problems, and Terraform would then try to rebuild the subnets and the
+# database. This lookup only checks that the named zones exist.
+data "aws_availability_zones" "selected" {
+  filter {
+    name   = "zone-name"
+    values = var.availability_zones
+  }
+
+  lifecycle {
+    postcondition {
+      condition     = length(self.names) == length(var.availability_zones)
+      error_message = "Not all of ${join(", ", var.availability_zones)} are availability zones of this region in this AWS account. Set availability_zones in infra/envs/*.tfvars."
+    }
+  }
 }
 
 locals {
-  azs = slice(data.aws_availability_zones.available.names, 0, var.az_count)
+  azs = data.aws_availability_zones.selected.names
 }
 
 resource "aws_vpc" "this" {

@@ -2,6 +2,10 @@
 environment = "staging"
 vpc_cidr    = "10.10.0.0/16"
 
+# The subnets go in the region's zones a and b. If your account lacks one of
+# them (in us-west-1 or ap-northeast-1, for example), name two zones it has:
+# availability_zones = ["us-west-1b", "us-west-1c"]
+
 app_cpu           = 256
 app_memory        = 512
 app_desired_count = 1

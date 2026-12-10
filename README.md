@@ -1,6 +1,5 @@
 # AWS + Terraform demo: a containerized app on ECS Fargate, built entirely as code
 
-[![CI](https://github.com/thankzuy/aws-terraform-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/thankzuy/aws-terraform-demo/actions/workflows/ci.yml)
 [![Deploy](https://github.com/thankzuy/aws-terraform-demo/actions/workflows/deploy.yml/badge.svg)](https://github.com/thankzuy/aws-terraform-demo/actions/workflows/deploy.yml)
 
 A small web app with a PostgreSQL database, running on AWS. Every piece of
@@ -104,6 +103,10 @@ alarm emails. The run summary links to the live app.
 **4. Destroy when you're done.** Run **Actions → Destroy → Run workflow**,
 choose the environment and type its name again. Set `AWS_ENABLED` to `false`
 so the next push doesn't create it again.
+
+**Another region:** the subnets go in the region's zones a and b. If your
+account lacks one of them, the plan says so; set `availability_zones` in
+`infra/envs/*.tfvars` to two zones it has.
 
 **Optional HTTPS:** if you have a domain in a Route 53 hosted zone, uncomment
 `domain_name` and `route53_zone_name` in `infra/envs/*.tfvars`. Terraform then

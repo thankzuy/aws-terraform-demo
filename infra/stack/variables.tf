@@ -33,6 +33,12 @@ variable "vpc_cidr" {
   type = string
 }
 
+variable "availability_zones" {
+  description = "Zones for the subnets. Empty: the region's zones a and b."
+  type        = list(string)
+  default     = []
+}
+
 variable "app_cpu" {
   type    = number
   default = 256

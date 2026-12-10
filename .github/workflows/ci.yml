@@ -62,8 +62,9 @@ jobs:
 
   image:
     name: Build image (ARM64)
-    # Pull requests only: the deploy workflow builds and pushes the real image.
-    if: github.event_name == 'pull_request'
+    # Once AWS is set up, the deploy workflow builds and pushes the real image.
+    # Until then, and on pull requests, this checks that the image builds.
+    if: github.event_name == 'pull_request' || vars.AWS_ENABLED != 'true'
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
